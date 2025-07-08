@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>会社経営RPG</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f0f2f5;
+            color: #333;
+        }
+        #game-container {
+            width: 800px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-top: 20px;
+        }
+        h1, h2 {
+            text-align: center;
+            color: #1c1e21;
+        }
+        #header {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid #dddfe2;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        #status-container, #action-container, #log-container {
+            margin-bottom: 20px;
+        }
+        #status-container ul {
+            list-style: none;
+            padding: 0;
+        }
+        #status-container li {
+            background-color: #f7f7f7;
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin-bottom: 5px;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .action-buttons {
+            display: flex;
+            justify-content: space-around;
+            gap: 10px;
+        }
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            background-color: #4267B2;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #365899;
+        }
+        button:disabled {
+            background-color: #9dacbb;
+            cursor: not-allowed;
+        }
+        #log {
+            height: 150px;
+            border: 1px solid #dddfe2;
+            border-radius: 4px;
+            padding: 10px;
+            overflow-y: scroll;
+            background-color: #f7f8fa;
+        }
+    </style>
+</head>
+<body>
+    <h1>会社経営RPG</h1>
+    <div id="game-container">
+        <div id="header">
+            <div id="company-name">あなたの会社</div>
+            <div><span id="day">1</span>日目</div>
+        </div>
+
+        <h2>ゲーム目標</h2>
+        <div id="goal-container" style="text-align: center; padding: 10px; background-color: #e9f5ff; border: 1px solid #bce8f1; border-radius: 4px; margin-bottom: 20px;">
+            <p><strong>目標:</strong> 100日以内に 資金を 1,000,000円 にする！</p>
+        </div>
+
+        <h2>会社ステータス</h2>
+        <div id="status-container">
+            <ul>
+                <li><span>資金</span> <span id="money">100000</span>円</li>
+                <li><span>エンジニア</span> <span id="engineers">1</span>人</li>
+                <li><span>営業</span> <span id="sales">0</span>人</li>
+                <li><span>製品品質</span> <span id="product-quality">10</span></li>
+                <li><span>人件費/日</span> <span id="daily-cost">1000</span>円</li>
+                <li><span>売上/日</span> <span id="daily-revenue">0</span>円</li>
+            </ul>
+        </div>
+
+        <h2>アクション</h2>
+        <div id="action-container">
+            <div class="action-buttons">
+                <button onclick="hireEngineer()">エンジニアを雇う (コスト: 50000円)</button>
+                <button onclick="hireSales()">営業を雇う (コスト: 30000円)</button>
+                <button onclick="developProduct()">製品開発 (エンジニア1人あたり品質+5)</button>
+                <button onclick="doSales()">営業活動 (営業1人あたり売上+1000)</button>
+            </div>
+            <br>
+            <div class="action-buttons">
+                <button id="next-day-button" onclick="nextDay()">次の日へ</button>
+            </div>
+        </div>
+
+        <h2>ログ</h2>
+        <div id="log-container">
+            <div id="log">ゲーム開始！</div>
+        </div>
+    </div>
+
+    <script>
+        // ゲームの状態を管理するオブジェクト
+        let gameState = {
+            day: 1,
+            money: 100000,
+            engineers: 1,
+            sales: 0,
+            productQuality: 10,
+            dailyCost: 1000, // エンジニア1人あたり1000円
+            dailyRevenue: 0,
+            engineerCost: 50000,
+            salesCost: 30000,
+            engineerSalary: 1000,
+            salesSalary: 800,
+            gameOver: false,
+            goalMoney: 1000000,
+            timeLimit: 100
+        };
+
+        // DOM要素を格納するオブジェクト
+        const ui = {
+            day: document.getElementById('day'),
+            money: document.getElementById('money'),
+            engineers: document.getElementById('engineers'),
+            sales: document.getElementById('sales'),
+            productQuality: document.getElementById('product-quality'),
+            dailyCost: document.getElementById('daily-cost'),
+            dailyRevenue: document.getElementById('daily-revenue'),
+            log: document.getElementById('log')
+        };
+
+        // 画面の表示を更新する関数
+        function updateDisplay() {
+            ui.day.textContent = gameState.day;
+            ui.money.textContent = gameState.money;
+            ui.engineers.textContent = gameState.engineers;
+            ui.sales.textContent = gameState.sales;
+            ui.productQuality.textContent = gameState.productQuality;
+            // 人件費の計算
+            gameState.dailyCost = (gameState.engineers * gameState.engineerSalary) + (gameState.sales * gameState.salesSalary);
+            ui.dailyCost.textContent = gameState.dailyCost;
+            ui.dailyRevenue.textContent = gameState.dailyRevenue;
+        }
+
+        // ログにメッセージを追加する関数
+        function addLog(message) {
+            const newLog = document.createElement('p');
+            newLog.textContent = `[${gameState.day}日目] ${message}`;
+            ui.log.prepend(newLog); // 新しいログを上に追加
+        }
+
+        // エンジニアを雇う関数
+        function hireEngineer() {
+            if (gameState.money >= gameState.engineerCost) {
+                gameState.money -= gameState.engineerCost;
+                gameState.engineers++;
+                addLog(`エンジニアを1人雇いました。`);
+                updateDisplay();
+            } else {
+                addLog("資金が足りません！");
+            }
+        }
+
+        // 営業を雇う関数
+        function hireSales() {
+            if (gameState.money >= gameState.salesCost) {
+                gameState.money -= gameState.salesCost;
+                gameState.sales++;
+                addLog(`営業を1人雇いました。`);
+                updateDisplay();
+            } else {
+                addLog("資金が足りません！");
+            }
+        }
+
+        // 製品開発を行う関数
+        function developProduct() {
+            if (gameState.engineers > 0) {
+                const qualityIncrease = gameState.engineers * 5;
+                gameState.productQuality += qualityIncrease;
+                addLog(`製品開発を行い、品質が${qualityIncrease}向上しました。`);
+                updateDisplay();
+            } else {
+                addLog("開発を行うエンジニアがいません。");
+            }
+        }
+
+        // 営業活動を行う関数
+        function doSales() {
+            if (gameState.sales > 0) {
+                // 売上は製品品質にも影響される
+                const revenueIncrease = gameState.sales * 1000 + gameState.productQuality * 100;
+                gameState.dailyRevenue += revenueIncrease;
+                addLog(`営業活動を行い、1日あたりの売上が${revenueIncrease}円増加しました。`);
+                updateDisplay();
+            } else {
+                addLog("営業担当がいません。");
+            }
+        }
+
+        // --- イベント定義 ---
+        const events = [
+            {
+                name: "技術的ブレイクスルー",
+                type: "good",
+                message: "画期的な技術を発見！製品の品質が大幅に向上しました！",
+                action: () => {
+                    const qualityIncrease = 50;
+                    gameState.productQuality += qualityIncrease;
+                    addLog(`[イベント] ${events[0].message} (品質 +${qualityIncrease})`);
+                }
+            },
+            {
+                name: "メディア掲載",
+                type: "good",
+                message: "あなたの会社の製品がメディアに取り上げられました！",
+                action: () => {
+                    const revenueIncrease = 5000;
+                    gameState.dailyRevenue += revenueIncrease;
+                    addLog(`[イベント] ${events[1].message} (売上/日 +${revenueIncrease})`);
+                }
+            },
+            {
+                name: "競合の出現",
+                type: "bad",
+                message: "強力な競合他社が出現！市場の競争が激化しました。",
+                action: () => {
+                    const revenueDecrease = Math.floor(gameState.dailyRevenue * 0.2);
+                    gameState.dailyRevenue -= revenueDecrease;
+                    addLog(`[イベント] ${events[2].message} (売上/日 -${revenueDecrease})`);
+                }
+            },
+            {
+                name: "サーバーダウン",
+                type: "bad",
+                message: "会社のサーバーがダウン！復旧に予期せぬ費用がかかりました。",
+                action: () => {
+                    const cost = 30000;
+                    gameState.money -= cost;
+                    addLog(`[イベント] ${events[3].message} (資金 -${cost})`);
+                }
+            }
+        ];
+
+        // ランダムイベントを処理する関数
+        function triggerRandomEvent() {
+            // 30%の確率でイベント発生
+            if (Math.random() < 0.3) {
+                const event = events[Math.floor(Math.random() * events.length)];
+                event.action();
+            }
+        }
+
+        // 次の日へ進む関数
+        function nextDay() {
+            if (gameState.gameOver) return;
+
+            gameState.day++;
+            
+            // 収支計算
+            const profit = gameState.dailyRevenue - gameState.dailyCost;
+            gameState.money += profit;
+
+            addLog(`1日が経過しました。収支: ${profit}円`);
+
+            // ランダムイベントの発生
+            triggerRandomEvent();
+
+            // ゲームオーバー/クリア判定
+            checkGameStatus();
+
+            updateDisplay();
+        }
+
+        // ゲームの終了状態をチェックする関数
+        function checkGameStatus() {
+            if (gameState.money >= gameState.goalMoney) {
+                addLog(`おめでとうございます！${gameState.day}日目にして目標金額を達成しました！ゲームクリア！`);
+                gameState.gameOver = true;
+            } else if (gameState.day > gameState.timeLimit) {
+                addLog(`残念...${gameState.timeLimit}日以内に目標を達成できませんでした。ゲームオーバー。`);
+                gameState.gameOver = true;
+            } else if (gameState.money < 0) {
+                addLog("資金が底をつきました...ゲームオーバー。");
+                gameState.gameOver = true;
+            }
+
+            if (gameState.gameOver) {
+                // 全てのボタンを無効化
+                document.querySelectorAll('button').forEach(button => button.disabled = true);
+            }
+        }
+        
+        // 初期表示更新
+        window.onload = () => {
+            const companyName = prompt("会社名を入力してください:", "名無し株式会社");
+            if (companyName) {
+                document.getElementById('company-name').textContent = companyName;
+            }
+            updateDisplay();
+        };
+
+    </script>
+</body>
+</html>
